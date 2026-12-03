@@ -1,7 +1,7 @@
 {
-  "name": "playroom-games",
+  "name": "playroom-games-rehearsal-20261203",
   "main": "cloudflare/worker.mjs",
-  "account_id": "47e3a55af455d5865728d7d5a3755f7c",
+  "account_id": "1d588a318e37c446ae6b20c45ab07bee",
   "compatibility_date": "2026-11-12",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
