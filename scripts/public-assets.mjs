@@ -1,3 +1,6 @@
+import { SITE_GAMES } from '../src/site-games.js';
+import { coverPath } from '../src/game-art.js';
+
 export const publicModuleDirectories = ['src', 'src/expansion'];
 
 export const fixedPublicAssets = [
@@ -14,6 +17,7 @@ export const fixedPublicAssets = [
   'assets/monopoly/town-map.png',
   'assets/monopoly/town-park.png',
   'assets/monopoly/woodland.png',
+  ...SITE_GAMES.map(game => coverPath(game.id).slice(1)),
 ];
 
 const fixedPaths = new Set(fixedPublicAssets.map(file => `/${file}`));

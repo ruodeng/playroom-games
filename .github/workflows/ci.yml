@@ -49,15 +49,33 @@ jobs:
       - name: Deploy to Cloudflare
         env:
           GH_TOKEN: ${{ github.token }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_UUTOM_WORKERS_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 1d588a318e37c446ae6b20c45ab07bee
+          WORKER: playroom-games-rehearsal-20261203
+          NAMESPACE: 42ffc8c5db6748e0b3539d3cc9b367ef
         run: |
+          set -euo pipefail
           main_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
           if [ "$GITHUB_SHA" != "$main_sha" ]; then
             echo "A newer main commit superseded $GITHUB_SHA. Skipping deployment."
             exit 0
           fi
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo 'Set CLOUDFLARE_API_TOKEN in the production environment.' >&2
-            exit 1
-          fi
-          npx --no-install wrangler deploy --tag "${GITHUB_SHA:0:12}" --message "GitHub Actions $GITHUB_REPOSITORY@$GITHUB_SHA"
+          : "${CLOUDFLARE_API_TOKEN:?Missing new-account Workers credential}"
+          jq -e --arg a "$CLOUDFLARE_ACCOUNT_ID" --arg w "$WORKER" '
+            .account_id == $a and .name == $w and
+            .durable_objects.bindings == [{"name":"RECORDS","class_name":"GameRecords"}] and
+            .migrations == [{"tag":"v1","new_sqlite_classes":["GameRecords"]}]' wrangler.json >/dev/null
+          endpoint="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$WORKER"
+          cf_get() { curl -fsS --max-time 30 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$endpoint/$1"; }
+          check_namespace() {
+            cf_get "versions/$1" | jq -e --arg ns "$NAMESPACE" '
+              .success and ([.result.resources.bindings[] | select(.name=="RECORDS")] |
+              length==1 and .[0].type=="durable_object_namespace" and .[0].class_name=="GameRecords" and .[0].namespace_id==$ns)' >/dev/null
+          }
+          live=$(cf_get deployments | jq -er 'select(.success) | .result.deployments[0].versions | select(length==1 and .[0].percentage==100) | .[0].version_id | strings')
+          check_namespace "$live"
+          receipt="$RUNNER_TEMP/playroom-upload-$GITHUB_RUN_ATTEMPT.jsonl"
+          WRANGLER_OUTPUT_FILE_PATH="$receipt" npx --no-install wrangler versions upload --name "$WORKER" --tag "${GITHUB_SHA:0:12}" --message "GitHub Actions $GITHUB_SHA"
+          version=$(jq -ser --arg w "$WORKER" '[.[] | select(.type=="version-upload" and .worker_name==$w)] | select(length==1) | .[0].version_id | strings | select(test("^[0-9a-f-]{36}$"))' "$receipt")
+          check_namespace "$version"
+          npx --no-install wrangler versions deploy "${version}@100%" --yes --message "GitHub Actions $GITHUB_SHA"

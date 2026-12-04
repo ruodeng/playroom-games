@@ -1,4 +1,4 @@
-import { SITE_GAMES, renderGameCard, renderGameNav, renderGameTypes } from '../src/site-games.js';
+import { SITE_GAMES, renderGameCard, renderGameNav, renderGamePicks, renderGameTypes } from '../src/site-games.js';
 import { renderArcadeView, renderInitialRecordLink } from '../src/arcade-panel.js';
 import { renderExpansionView } from '../src/expansion-view.js';
 import { renderMonopolyView } from '../src/monopoly-ui.js';
@@ -79,7 +79,7 @@ export function renderPage(template, page, { head = '', recordsHtml = '' } = {})
   for (const [main, viewId] of views.matchAll(/<main id="([a-z-]+)"[^>]*>[\s\S]*?<\/main>/g)) {
     const view = main.replace(/^(<main[^>]*?)\s+hidden(?=>)/, '$1');
     if (viewId === selectedView) {
-      visible = game ? enhanceBuiltIn(view, game.id) : view.replace('<!-- game-cards -->', () => SITE_GAMES.map(renderGameCard).join('\n        '));
+      visible = game ? enhanceBuiltIn(view, game.id) : view.replace('<!-- game-picks -->', renderGamePicks).replace('<!-- game-cards -->', () => SITE_GAMES.map(renderGameCard).join('\n        '));
     } else {
       inactive.push(view.replace(/^(<main[^>]*)(>)/, '$1 hidden$2'));
     }

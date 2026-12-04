@@ -8,7 +8,9 @@ export function initLobbyFilters() {
   const type = document.querySelector('#library-type');
   const reset = document.querySelector('#library-reset');
   if (!library || !search || !clear || !empty || !count || !type || !reset) return;
-  const cards = [...library.querySelectorAll('.game-card')].map(card => ({ card, text: card.textContent.toLocaleLowerCase() }));
+  const cards = [...library.querySelectorAll('.game-card')].map(card => ({
+    card, text: (card.textContent + ' ' + card.dataset.detail).toLocaleLowerCase(),
+  }));
   if (type.options.length === 1) {
     for (const value of new Set(cards.map(({ card }) => card.dataset.type))) {
       if (value) type.add(new Option(value, value));
